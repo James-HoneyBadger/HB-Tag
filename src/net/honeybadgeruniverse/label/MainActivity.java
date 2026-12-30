@@ -3,6 +3,11 @@ package net.honeybadgeruniverse.label;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Bundle;
+import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.content.SharedPreferences;
 import android.graphics.*;
 import android.widget.*;
@@ -31,16 +36,16 @@ public class MainActivity extends Activity {
         ScrollView sc=new ScrollView(this); sc.setFillViewport(true); sc.setBackgroundColor(bg);
         LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(22),dp(26),dp(22),dp(22));sc.addView(l);setContentView(sc);
         TextView title=text("HB Label",30,ink);title.setTypeface(null,Typeface.BOLD);l.addView(title);
-        l.addView(text("HB Scout  /  Local label printing",15,muted));gap(l,22);
+        l.addView(text("Local label printing",15,muted));gap(l,22);
         l.addView(text("Label text",18,ink)); label=new EditText(this);label.setTextSize(22);label.setSingleLine(false);label.setMaxLines(3);label.setFilters(new InputFilter[]{new InputFilter.LengthFilter(120)});label.setText(prefs.getString("label","HONEY BADGER"));l.addView(label);
         gap(l,10);bold=new Switch(this);bold.setText("Bold lettering");bold.setChecked(true);l.addView(bold);
         l.addView(text("Text size",16,ink));size=new SeekBar(this);size.setMax(60);size.setProgress(36);l.addView(size);
         gap(l,12);l.addView(text("Preview · 24 mm TZe tape",17,ink));
         preview=new ImageView(this);preview.setBackgroundColor(Color.WHITE);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);l.addView(preview,new LinearLayout.LayoutParams(-1,dp(110)));
-        gap(l,20);l.addView(text("HB-Retro printer IPv4",16,ink));address=new EditText(this);address.setSingleLine(true);address.setInputType(android.text.InputType.TYPE_CLASS_TEXT);address.setText(prefs.getString("ip","192.168.50.50"));l.addView(address);
+        gap(l,20);l.addView(text("Printer IPv4 address",16,ink));address=new EditText(this);address.setSingleLine(true);address.setInputType(android.text.InputType.TYPE_CLASS_TEXT);address.setHint("e.g. 192.168.1.50");address.setText(prefs.getString("ip",""));l.addView(address);
         check=new Button(this);check.setText("Check connection");l.addView(check);
         print=new Button(this);print.setText("Print one label");l.addView(print);gap(l,12);
-        status=text("Ready. Use the Brother AC adapter for Wi-Fi.",16,muted);l.addView(status);
+        status=text("Ready. Connect to the printer’s Wi-Fi network.",16,muted);l.addView(status);
         label.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int a,int b,int c){render();}public void afterTextChanged(Editable e){}});
         bold.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener(){public void onCheckedChanged(CompoundButton button,boolean checked){render();}});
         size.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean u){render();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
@@ -63,29 +68,38 @@ public class MainActivity extends Activity {
         Bitmap old=bitmap;bitmap=b;preview.setImageBitmap(b);if(old!=null)old.recycle();
         print.setEnabled(!busy&&!label.getText().toString().trim().isEmpty()&&lines.length<=3);
     }
-    private String validIp(){
-        String ip=address.getText().toString().trim();
-        String[] a=ip.split("\\.",-1);
-        if(a.length!=4)throw new IllegalArgumentException("Enter a local IPv4 address.");
-        int[] n=new int[4];for(int i=0;i<4;i++){if(!a[i].matches("[0-9]{1,3}"))throw new IllegalArgumentException("Invalid address.");n[i]=Integer.parseInt(a[i]);if(n[i]>255)throw new IllegalArgumentException("Invalid address.");}
-        if(n[0]!=192||n[1]!=168||n[2]!=50||n[3]<2||n[3]>254)throw new IllegalArgumentException("Use an HB-Retro address (192.168.50.2–254).");
-        return n[0]+"."+n[1]+"."+n[2]+"."+n[3];
+    private Network localWifi(InetAddress printer) {
+        ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+        for(Network network:cm.getAllNetworks()){
+            NetworkCapabilities caps=cm.getNetworkCapabilities(network);
+            if(caps==null||!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))continue;
+            LinkProperties links=cm.getLinkProperties(network);
+            if(links==null)continue;
+            for(LinkAddress link:links.getLinkAddresses()){
+                if(link.getAddress() instanceof Inet4Address &&
+                   LocalIpv4.isLocalPeer(printer.getAddress(),link.getAddress().getAddress(),link.getPrefixLength()))
+                    return network;
+            }
+        }
+        throw new IllegalArgumentException("Use a printer IPv4 address on your phone's current Wi-Fi subnet.");
     }
     private void operate(final boolean send){
         if(busy)return;
-        final String ip;try{ip=validIp();}catch(Exception e){status.setText(e.getMessage());return;}
+        final InetAddress ip; final Network network;
+        try{ip=InetAddress.getByAddress(LocalIpv4.parse(address.getText().toString())); network=localWifi(ip);}
+        catch(Exception e){status.setText(e.getMessage());return;}
         if(send&&(label.getText().toString().trim().isEmpty()||label.getText().toString().split("\\n",-1).length>3))return;
         final byte[] packet;
         if(send){int w=bitmap.getWidth();int[] px=new int[w*128];bitmap.getPixels(px,0,w,0,0,w,128);packet=Raster.encode(px,w,128);}else packet=null;
-        prefs.edit().putString("ip",ip).putString("label",label.getText().toString()).apply();
+        prefs.edit().putString("ip",ip.getHostAddress()).putString("label",label.getText().toString()).apply();
         busy=true;print.setEnabled(false);check.setEnabled(false);status.setText(send?"Sending one label…":"Checking local printer…");
         new Thread(new Runnable(){public void run(){
             String result;
-            try(Socket s=new Socket()){
+            try(Socket s=network.getSocketFactory().createSocket()){
                 s.connect(new InetSocketAddress(ip,9100),3000);s.setSoTimeout(4000);
                 if(send){s.getOutputStream().write(packet);s.getOutputStream().flush();s.shutdownOutput();result="Label sent. Check the printer for physical output or a red error light.";}
                 else result="Printer TCP port is reachable. No label sent.";
-            }catch(Exception e){result=(send?"Print not confirmed: ":"Connection failed: ")+e.getClass().getSimpleName()+". Check AC power, Wi-Fi and HB-Retro.";}
+            }catch(Exception e){result=(send?"Print not confirmed: ":"Connection failed: ")+e.getClass().getSimpleName()+". Check power, Wi-Fi and printer address.";}
             final String msg=result;runOnUiThread(new Runnable(){public void run(){if(isFinishing())return;busy=false;check.setEnabled(true);render();status.setText(msg);}});
         }}).start();
     }
