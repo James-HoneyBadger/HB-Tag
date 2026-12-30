@@ -16,6 +16,6 @@ Use JDK 11, Android SDK platform 23 and build-tools 30.0.3. Set `ANDROID_HOME` o
 
 Raster protocol: [Brother PT-P750W reference](https://download.brother.com/welcome/docp100064/cv_pte550wp750wp710bt_eng_raster_102.pdf).
 
-Version 0.1.0 was tested on the Honor 5X with Android 6.0.1 and a PT-P750W: a complete physical label printed over HB-Retro on December 30, 2026. Job submission does not guarantee physical output. This is a small personal project, not an official Brother app. Developed with AI assistance and tested on my own hardware.
+Versions 0.1.0 and 0.2.0 were tested on the Honor 5X with Android 6.0.1 and a PT-P750W: complete physical labels printed over HB-Retro on December 30, 2026. The new subnet checks passed offline tests for other private network ranges; printing on those other networks has not been physically tested. Job submission does not guarantee physical output. This is a small personal project, not an official Brother app. Developed with AI assistance and tested on my own hardware.
 
 GPL-3.0.
