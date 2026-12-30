@@ -9,7 +9,7 @@ else
     BT="$SDK_ROOT/build-tools/30.0.3"
     PLATFORM="$SDK_ROOT/platforms/android-23/android.jar"
 fi
-WORK=build/v0.2.0
+WORK=build/v0.2.1
 mkdir -p "$WORK/classes" "$WORK/dex"
 "$BT/aapt" package -f -M AndroidManifest.xml -I "$PLATFORM" -F "$WORK/unsigned.apk"
 javac -source 8 -target 8 -bootclasspath "$PLATFORM" -d "$WORK/classes" $(find src -name '*.java')
@@ -29,5 +29,5 @@ if [ -n "${HB_LABEL_SIGN_PASSWORD:-}" ]; then
         set -- "$@" --key-pass env:HB_LABEL_KEY_PASSWORD
     fi
 fi
-"$BT/apksigner" sign "$@" --ks "$SIGN_KEY" --ks-key-alias hb-label --out build/HB-Label-0.2.0.apk "$WORK/aligned.apk"
-"$BT/apksigner" verify --verbose --min-sdk-version 23 build/HB-Label-0.2.0.apk
+"$BT/apksigner" sign "$@" --ks "$SIGN_KEY" --ks-key-alias hb-label --out build/HB-Tag-0.2.1.apk "$WORK/aligned.apk"
+"$BT/apksigner" verify --verbose --min-sdk-version 23 build/HB-Tag-0.2.1.apk

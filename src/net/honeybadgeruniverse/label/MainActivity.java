@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
         prefs=getSharedPreferences("local",MODE_PRIVATE);
         ScrollView sc=new ScrollView(this); sc.setFillViewport(true); sc.setBackgroundColor(bg);
         LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(dp(22),dp(26),dp(22),dp(22));sc.addView(l);setContentView(sc);
-        TextView title=text("HB Label",30,ink);title.setTypeface(null,Typeface.BOLD);l.addView(title);
+        TextView title=text("HB Tag",30,ink);title.setTypeface(null,Typeface.BOLD);l.addView(title);
         l.addView(text("Local label printing",15,muted));gap(l,22);
         l.addView(text("Label text",18,ink)); label=new EditText(this);label.setTextSize(22);label.setSingleLine(false);label.setMaxLines(3);label.setFilters(new InputFilter[]{new InputFilter.LengthFilter(120)});label.setText(prefs.getString("label","HONEY BADGER"));l.addView(label);
         gap(l,10);bold=new Switch(this);bold.setText("Bold lettering");bold.setChecked(true);l.addView(bold);
